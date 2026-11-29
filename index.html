@@ -300,9 +300,13 @@ body.listening .micbtn{background:var(--berry); border-color:var(--berry); anima
 .btn.danger{color:var(--berry)}
 
 /* toast */
-.toast{position:fixed; left:50%; bottom:calc(20px + env(safe-area-inset-bottom)); transform:translateX(-50%);
-  background:var(--bark); color:var(--paper); padding:13px 15px; border-radius:16px; display:flex; gap:14px;
-  align-items:center; z-index:50; box-shadow:0 16px 40px -18px rgba(0,0,0,.7); font-weight:700; max-width:92vw}
+.toast{position:fixed; left:0; right:0; margin:0 auto; width:max-content; max-width:calc(100% - 28px);
+  bottom:calc(96px + env(safe-area-inset-bottom));
+  background:var(--bark); color:var(--paper); padding:8px 8px 8px 18px; border-radius:999px; display:flex; gap:14px;
+  align-items:center; z-index:50; box-shadow:0 16px 40px -18px rgba(0,0,0,.7); font-weight:700; font-size:15px;
+  animation:up .22s cubic-bezier(.22,1,.36,1)}
+.toast span{flex:1 1 auto}
+.toast button{flex:none; border-radius:999px !important}
 .toast[hidden]{display:none}
 .toast button{color:var(--leaf-deep); background:var(--paper); padding:7px 13px; border-radius:10px; font-weight:800}
 :root[data-theme="dusk"] .toast button{color:var(--paper); background:var(--leaf-deep)}
@@ -316,7 +320,7 @@ body.big .txt{font-size:21px}
 body.big .emoji{width:52px; height:52px; font-size:30px; border-radius:14px}
 body.big .tick{width:56px; height:56px; border-radius:17px}
 body.big .tick svg{width:31px; height:31px}
-body.big .tags, body.big .handle{display:none}
+body.big .handle{display:none}
 body.big .addbtn{height:56px; min-width:56px; font-size:21px}
 body.big .addbox input{font-size:20px}
 
@@ -382,6 +386,68 @@ body.big .addbox input{font-size:20px}
 .results .rr{display:flex; flex-direction:column; min-width:0}
 .hintcard{font-size:14px; font-weight:700; color:var(--bark-soft); display:flex; gap:10px; align-items:center}
 .hintcard button{margin-left:auto; font-weight:800; color:var(--bark-soft); font-size:18px; width:34px; height:34px; border-radius:10px}
+
+
+/* ================= design pass: calm grouped lists ================= */
+.rows{gap:0; background:var(--card); border:1px solid var(--line); border-radius:var(--r-lg);
+  box-shadow:var(--shadow); overflow:hidden}
+.rows .sw{border-radius:0}
+.rows .sw + .sw > .row{border-top:1px solid var(--line)}
+.rows .swbg{border-radius:0}
+.row{border:0; border-radius:0; box-shadow:none; background:var(--card); min-height:62px; padding:10px 6px 10px 12px; gap:12px}
+.row.done{background:color-mix(in srgb, var(--leaf-soft) 30%, var(--card))}
+.row.dragging{box-shadow:0 18px 40px -16px rgba(42,46,39,.55); border-radius:var(--r-md)}
+.tick{width:40px; height:40px; border-radius:50%; border:2.5px solid color-mix(in srgb, var(--bark-soft) 45%, var(--line)); background:var(--card)}
+.tick svg{width:22px; height:22px}
+.emoji{width:30px; height:30px; background:none; border:0; font-size:23px; border-radius:8px}
+.txt{font-size:17px; font-weight:700; line-height:1.3}
+.row.done .txt{font-weight:600}
+.meta{display:flex; align-items:center; gap:0; font-size:13px; font-weight:700; color:var(--bark-soft);
+  white-space:nowrap; overflow:hidden; text-overflow:ellipsis; padding:0 3px; min-width:0}
+.meta > span{flex:none}
+.meta .sep{margin:0 6px; opacity:.5}
+.meta .tm{color:var(--leaf-deep)}
+.meta .late{color:var(--berry)}
+.meta .fire{color:#C98A12}
+.note2{font-size:13.5px}
+.more{color:color-mix(in srgb, var(--bark-soft) 70%, transparent); width:40px}
+@media (max-width:680px){ .row{padding:9px 4px 9px 10px; gap:10px} :root{--row:58px} .emoji{width:28px; font-size:21px} .txt{font-size:16.5px} }
+body.big .row{min-height:80px}
+body.big .tick{width:58px; height:58px}
+body.big .emoji{width:44px; font-size:32px}
+
+/* group header above each list's card */
+.ghead, .grouphead{margin:20px 6px 8px; font-size:13.5px; letter-spacing:.02em}
+.ghead .cnt, .grouphead .cnt{margin-left:auto; font-weight:800; font-size:12.5px; background:var(--card);
+  border:1px solid var(--line); border-radius:999px; padding:1px 9px}
+.ghead button{margin-left:8px}
+.ghead.late{color:var(--berry)}
+
+/* hero: greeting + progress ring */
+.hero{display:flex; align-items:center; gap:14px}
+.hero .ht{flex:1; min-width:0}
+.hero .sub{margin:0}
+.ring{flex:none; width:68px; height:68px; position:relative}
+.ring svg{width:68px; height:68px; transform:rotate(-90deg)}
+.ring circle{fill:none; stroke-width:7; stroke-linecap:round}
+.ring .bg{stroke:var(--paper)}
+.ring .fg{stroke:var(--leaf); transition:stroke-dashoffset .5s cubic-bezier(.22,1,.36,1)}
+.ring b{position:absolute; inset:0; display:grid; place-items:center; font-size:15px; font-weight:800}
+
+/* shortcut rows (shopping lists on Today) */
+.shortcut{display:flex; align-items:center; gap:12px; width:100%; margin-top:12px; padding:14px 16px;
+  background:var(--card); border:1px solid var(--line); border-radius:var(--r-lg); box-shadow:var(--shadow);
+  font-weight:800; font-size:16px; text-align:left}
+.shortcut .e{font-size:22px}
+.shortcut .c{margin-left:auto; color:var(--bark-soft); font-size:14px}
+.shortcut .c::after{content:" ›"; font-size:18px}
+.peek{text-align:center; font-size:13.5px; margin:16px 4px 4px}
+.addbtn{border-radius:50%; width:46px; height:46px; min-width:46px; padding:0; font-size:24px}
+.addbox{border-radius:20px}
+.addbox .emoji.target{width:40px; height:40px; background:var(--paper); border:1px solid var(--line); border-radius:12px; font-size:21px}
+.micbtn{border-radius:50%; background:none; border:0}
+.hintcard{background:color-mix(in srgb, var(--sun) 14%, var(--card)); border-color:color-mix(in srgb, var(--sun) 35%, var(--line)); box-shadow:none; padding:12px 12px 12px 15px; font-size:13.5px}
+.card{border-radius:var(--r-lg)}
 
 /* print: a clean paper checklist */
 @media print{
@@ -754,19 +820,17 @@ var TICK='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12.5l5.2 5.3L2
 
 function rowHTML(it, d, opts){
   opts=opts||{};
-  var done=isDone(it,d), tk=key(today()), tags="";
+  var done=isDone(it,d), tk=key(today()), m=[];
   if(it.repeat==="none" && it.date && !done && !S.big){
     var late=it.date<tk;
-    if(it.date!==tk || opts.showToday)
-      tags+='<span class="tag '+(late?'late':'on')+'">📅 '+esc(late?t("late")+" · "+dateLabel(it.date):dateLabel(it.date))+'</span>';
+    if(it.date!==tk || opts.showToday) m.push('<span class="'+(late?'late':'tm')+'">'+esc(late?t("late")+" · "+dateLabel(it.date):"📅 "+dateLabel(it.date))+'</span>');
   }
-  if(it.time && !S.big) tags+='<span class="tag on">⏰ '+esc(it.time)+'</span>';
+  if(it.time && !S.big) m.push('<span class="tm">⏰ '+esc(it.time)+'</span>');
   var st=streakOf(it);
-  if(st>=2) tags+='<span class="tag fire">🔥 '+st+'</span>';
+  if(st>=2) m.push('<span class="fire">🔥 '+st+'</span>');
   if(!S.big){
-    if(opts.listName) tags+='<span class="tag">'+esc(opts.listName)+'</span>';
-    var r=repLabel(it);
-    if(r) tags+='<span class="tag">🔁 '+esc(r)+'</span>';
+    if(opts.listName) m.push('<span>'+esc(opts.listName)+'</span>');
+    var r=repLabel(it); if(r) m.push('<span>🔁 '+esc(r)+'</span>');
   }
   var note = (it.note && !S.big) ? '<div class="note2">'+esc(it.note)+'</div>' : '';
   return '<div class="sw" data-id="'+it.id+'"><div class="swbg" aria-hidden="true"><span class="l1">✓</span><span class="l2">🗑</span></div>'+
@@ -776,7 +840,7 @@ function rowHTML(it, d, opts){
     '<button class="emoji" data-act="emoji" aria-label="'+t("pickEmoji")+'">'+it.emoji+'</button>'+
     '<div class="main"><div class="txt" data-act="text" contenteditable="plaintext-only" '+
       'role="textbox" aria-label="'+t("editItem")+'">'+esc(it.text)+'</div>'+note+
-      (tags?'<div class="tags">'+tags+'</div>':'')+'</div>'+
+      (m.length?'<div class="meta">'+m.join('<span class="sep">·</span>')+'</div>':'')+'</div>'+
     (S.big?'<button class="rowbtn" data-act="del" aria-label="'+t("del")+'">✕</button>':
       '<span class="rowtools">'+
       '<button class="rowbtn" data-act="more" aria-label="'+t("editItem")+'">✏️</button>'+
@@ -790,10 +854,13 @@ function progressCard(a,b){
   var d=today(), h=d.getHours();
   var greet = h<11 ? t("morning") : (h>=18 ? t("helloEve") : t("hello"));
   var sub = b===0 ? t("nothing") : (a===b ? t("allDone") : t("doneOf").replace("{a}",a).replace("{b}",b));
-  var pct = b? Math.round(a/b*100) : 0;
+  var pct = b? Math.round(a/b*100) : 0, C=2*Math.PI*28;
   var dn=t("daysFull")[widx(d)];
-  return '<section class="card"><h2 class="hello">'+greet+", "+esc(S.name||"Bjørk")+' 🌿</h2>'+
-    '<p class="sub">'+esc(dn.charAt(0).toUpperCase()+dn.slice(1))+' · '+sub+'</p><div class="bar"><i style="width:'+pct+'%"></i></div></section>';
+  return '<section class="card hero"><div class="ht"><h2 class="hello">'+greet+", "+esc(S.name||"Bjørk")+'</h2>'+
+    '<p class="sub">'+esc(dn.charAt(0).toUpperCase()+dn.slice(1))+' '+d.getDate()+(S.lang==="da"?". ":" ")+t("months")[d.getMonth()]+' · '+sub+'</p></div>'+
+    '<div class="ring" aria-label="'+pct+'%"><svg viewBox="0 0 68 68"><circle class="bg" cx="34" cy="34" r="28"/>'+
+    '<circle class="fg" cx="34" cy="34" r="28" stroke-dasharray="'+C.toFixed(1)+'" stroke-dashoffset="'+(C*(1-pct/100)).toFixed(1)+'"/></svg>'+
+    '<b>'+(b&&a===b?'🌿':pct+'%')+'</b></div></section>';
 }
 
 /* what belongs on Today: undated and due to-dos, today's repeats; shopping lists get a summary instead */
@@ -829,26 +896,33 @@ function tomorrowCount(){
 }
 
 function renderToday(){
-  var B=todayBuckets(), a=B.done.length, b=a+B.open.length;
+  var B=todayBuckets(), a=B.done.length, b=a+B.open.length, tk=key(today());
   var h = progressCard(a,b);
   if(!S.hintSeen){
     h+='<div class="card hintcard"><span>💡</span><span>'+t("swipeHint")+'</span>'+
        '<button data-act="hidehint" aria-label="'+t("close")+'">✕</button></div>';
   }
-  if(B.open.length){
-    h+='<div class="rows">'+B.open.map(function(p){
-      return rowHTML(p[0], today(), {listName:p[1].emoji+" "+p[1].name}); }).join("")+'</div>';
-  } else if(b>0){
-    h+='<div class="card empty"><h3>'+t("allDone")+' 🎉</h3></div>';
+  var late=B.open.filter(function(p){ return p[0].date && p[0].date<tk; });
+  if(late.length){
+    h+='<div class="ghead late"><span>⚠️ '+t("late")+'</span><span class="cnt">'+late.length+'</span></div>'+
+       '<div class="rows">'+late.map(function(p){ return rowHTML(p[0], today(), {listName:p[1].emoji+" "+p[1].name}); }).join("")+'</div>';
   }
-  if(B.shop.length){
-    h+='<div class="sugs">'+B.shop.map(function(p){
-      return '<button data-golist="'+p[0].id+'">'+p[0].emoji+' '+esc(p[0].name)+' · '+p[1]+'</button>'; }).join("")+'</div>';
-  }
+  S.lists.forEach(function(L){
+    var mine=B.open.filter(function(p){ return p[1]===L && !(p[0].date && p[0].date<tk); });
+    if(!mine.length) return;
+    h+='<div class="ghead"><span class="dot" style="background:'+COLORS[L.color]+'"></span><span>'+L.emoji+' '+esc(L.name)+'</span>'+
+       '<span class="cnt">'+mine.length+'</span></div>'+
+       '<div class="rows">'+mine.map(function(p){ return rowHTML(p[0], today(), {}); }).join("")+'</div>';
+  });
+  if(!B.open.length && b>0) h+='<div class="card empty"><h3>'+t("allDone")+' 🎉</h3></div>';
+  B.shop.forEach(function(p){
+    h+='<button class="shortcut" data-golist="'+p[0].id+'"><span class="e">'+p[0].emoji+'</span>'+esc(p[0].name)+
+       '<span class="c">'+p[1]+'</span></button>';
+  });
   var tm=tomorrowCount();
   if(tm) h+='<p class="peek">🌙 '+t("tomorrowPeek").replace("{n}",tm)+'</p>';
   if(B.done.length){
-    h+='<div class="grouphead"><span class="dot" style="background:'+COLORS[0]+'"></span>'+t("completed")+' ('+B.done.length+')</div>'+
+    h+='<div class="ghead"><span>✓ '+t("completed")+'</span><span class="cnt">'+B.done.length+'</span></div>'+
        '<div class="rows">'+B.done.map(function(p){ return rowHTML(p[0], today(), {listName:p[1].emoji+" "+p[1].name}); }).join("")+'</div>';
   }
   h+=addBoxHTML();
@@ -900,7 +974,7 @@ function renderList(){
     }
   }
   if(doneI.length){
-    h+='<div class="ghead"><span>✓ '+t("completed")+' ('+doneI.length+')</span><span class="sp"></span>'+
+    h+='<div class="ghead"><span>✓ '+t("completed")+'</span><span class="cnt">'+doneI.length+'</span>'+
        '<button data-act="cleardone">🧹 '+t("clearDone")+'</button></div>'+
        '<div class="rows">'+doneI.map(function(it){ return rowHTML(it,d,{}); }).join("")+'</div>';
   }
