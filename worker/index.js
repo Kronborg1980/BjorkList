@@ -4,8 +4,8 @@
 /* tried in order: the first that answers wins */
 const MODELS = [
   { id: "@cf/meta/llama-4-scout-17b-16e-instruct", style: "parts" },
-  { id: "@cf/google/gemma-3-12b-it", style: "parts" },
-  { id: "@cf/meta/llama-3.2-11b-vision-instruct", style: "image" }
+  { id: "@cf/meta/llama-3.2-11b-vision-instruct", style: "prompt" },
+  { id: "@cf/llava-hf/llava-1.5-7b-hf", style: "bytes" }
 ];
 const ALLOWED = /^https:\/\/(kronborg1980|kronborgnielsen|muhre93)\.github\.io$|^http:\/\/localhost(:\d+)?$/i;
 
@@ -59,14 +59,26 @@ export default {
 };
 
 async function ask(env, m, prompt, image) {
-  const args = m.style === "parts"
-    ? { messages: [{ role: "user", content: [{ type: "text", text: prompt }, { type: "image_url", image_url: { url: image } }] }], max_tokens: 400, temperature: 0.1 }
-    : { messages: [{ role: "user", content: prompt }], image, max_tokens: 400, temperature: 0.1 };
+  let args;
+  if (m.style === "parts") args = { messages: [{ role: "user", content: [{ type: "text", text: prompt }, { type: "image_url", image_url: { url: image } }] }], max_tokens: 400, temperature: 0.1 };
+  else if (m.style === "prompt") args = { prompt, image, max_tokens: 400, temperature: 0.1 };
+  else args = { prompt, image: [...b64bytes(image)], max_tokens: 400 };
   const out = await run(env, m.id, args);
-  const text = typeof out === "string" ? out : (out && (out.response ?? out.result?.response ??
-    (out.choices && out.choices[0] && out.choices[0].message && out.choices[0].message.content)));
-  if (typeof text !== "string" || !text.trim()) throw new Error("empty answer");
-  return text;
+  let r = out && typeof out === "object" && "response" in out ? out.response
+        : out && out.description !== undefined ? out.description
+        : out && out.choices ? out.choices[0]?.message?.content : out;
+  /* Workers AI hands back JSON answers already parsed */
+  if (Array.isArray(r)) r = JSON.stringify(r);
+  else if (r && typeof r === "object") r = JSON.stringify(Object.values(r).flat());
+  if (typeof r !== "string" || !r.trim()) throw new Error("empty answer " + JSON.stringify(out).slice(0, 120));
+  return r;
+}
+
+function b64bytes(dataUrl) {
+  const bin = atob(dataUrl.slice(dataUrl.indexOf(",") + 1));
+  const u = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+  return u;
 }
 
 /* the first call on a new account has to accept Meta's licence once */
