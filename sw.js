@@ -1,6 +1,6 @@
 /* Bjørkliste service worker.
    Bump CACHE when you upload a new index.html — old copies are then thrown away. */
-const CACHE = "bjorkliste-v4";
+const CACHE = "bjorkliste-v5";
 const SHELL = ["./", "./index.html", "./manifest.json", "./icon-192.png", "./icon-512.png"];
 
 self.addEventListener("install", (e) => {
@@ -24,7 +24,7 @@ self.addEventListener("fetch", (e) => {
   const url = new URL(req.url);
 
   /* never cache Firebase traffic — the lists must always come from the live database */
-  if (/firebaseio|firebasedatabase|googleapis|gstatic\.com\/firebasejs/.test(url.href)) return;
+  if (/firebaseio|firebasedatabase|googleapis|gstatic\.com\/firebasejs|workers\.dev/.test(url.href)) return;
 
   /* the page itself: network first, so a new upload shows up straight away,
      with the cached copy as the fallback when there is no signal */
