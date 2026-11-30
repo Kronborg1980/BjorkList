@@ -462,6 +462,8 @@ header.top .iconbtn{flex:none}
 /* fridge card */
 .fridge .fh{display:flex; align-items:baseline; gap:10px; margin-bottom:12px}
 .fridge .fh b{font-size:16.5px}
+.fridge .linkbtn.gal{display:inline; width:auto; padding:2px 0; text-align:left; font-size:13px}
+.fridge .fh .linkbtn.gal{padding:0 4px; text-decoration:none; font-size:18px}
 .fridge .fh span{margin-left:auto; font-size:13px; font-weight:700; color:var(--bark-soft)}
 .thumbs{display:flex; gap:9px; overflow-x:auto; scrollbar-width:none}
 .thumb{flex:none; width:96px; height:120px; border-radius:16px; background:var(--paper) center/cover no-repeat;
@@ -520,7 +522,8 @@ header.top .iconbtn{flex:none}
 
 <div class="toast" id="toast" hidden><span id="toastMsg"></span><button id="toastBtn"></button></div>
 <canvas id="confetti" hidden></canvas>
-<input type="file" id="camIn" accept="image/*" hidden>
+<input type="file" id="camIn" accept="image/*" capture="environment" hidden>
+<input type="file" id="galIn" accept="image/*" hidden>
 
 <script>
 (function(){
@@ -581,7 +584,7 @@ var T = {
     backup:"Sikkerhedskopi", restore:"Gendan fra fil", pdfMissing:"Kunne ikke lave PDF — åbner print i stedet",
     printed:"PDF gemt", withGoogle:"Fortsæt med Google", orEmail:"Eller brug e-mail og kodeord",
     hideEmail:"Skjul", popupBlocked:"Browseren blokerede vinduet — prøver på en anden måde …",
-    fridgeTitle:"Køleskabet", fridgeHelp:"Tag et billede før I handler — så kan I se det i butikken, og appen foreslår hvad I mangler.",
+    fromGallery:"Vælg fra galleri", fridgeTitle:"Køleskabet", fridgeHelp:"Tag et billede før I handler — så kan I se det i butikken, og appen foreslår hvad I mangler.",
     photoNew:"Nyt billede", photoMore:"Fryser/skab", photoOpen:"Se billedet", photoBad:"Billedet kunne ikke åbnes",
     photoLocal:"Billedet er kun gemt på denne telefon (deling af billeder er ikke slået til endnu)",
     aiAsk:"Hvad mangler vi?", aiBusy:"Kigger i køleskabet …", aiMissing:"Mangler måske:", aiAll:"Tilføj alle",
@@ -654,7 +657,7 @@ var T = {
     backup:"Backup file", restore:"Restore from file", pdfMissing:"Couldn't make the PDF — opening print instead",
     printed:"PDF saved", withGoogle:"Continue with Google", orEmail:"Or use email and password",
     hideEmail:"Hide", popupBlocked:"The browser blocked the window — trying another way …",
-    fridgeTitle:"The fridge", fridgeHelp:"Snap a photo before shopping — check it in the shop, and the app suggests what's missing.",
+    fromGallery:"Pick from gallery", fridgeTitle:"The fridge", fridgeHelp:"Snap a photo before shopping — check it in the shop, and the app suggests what's missing.",
     photoNew:"New photo", photoMore:"Freezer/cupboard", photoOpen:"View photo", photoBad:"Couldn't open the photo",
     photoLocal:"The photo is only saved on this phone (photo sharing isn't switched on yet)",
     aiAsk:"What are we missing?", aiBusy:"Looking in the fridge …", aiMissing:"Maybe missing:", aiAll:"Add all",
@@ -1624,6 +1627,7 @@ main.addEventListener("click", function(e){
   if(e.target.closest("[data-act='cleardone']")){ clearDone(); return; }
   if(e.target.closest("[data-act='target']")){ sheetTarget(); return; }
   if(e.target.closest("[data-act='snap']")){ takePhoto(activeList().id); return; }
+  if(e.target.closest("[data-act='gallery']")){ takePhoto(activeList().id, true); return; }
   if(e.target.closest("[data-act='ai']")){ askAI(activeList()); return; }
   if(e.target.closest("[data-act='aiall']")){ aiAddAll(activeList()); return; }
   if((el=e.target.closest("[data-photo]"))){ sheetPhoto(activeList().id, el.getAttribute("data-photo")); return; }
@@ -2063,8 +2067,8 @@ function shrinkImage(file, cb){
   img.src=url;
 }
 var snapFor=null;
-function takePhoto(lid){ snapFor=lid; var i=$("#camIn"); i.value=""; i.click(); }
-$("#camIn").addEventListener("change", function(){
+function takePhoto(lid, gallery){ snapFor=lid; var i=$(gallery?"#galIn":"#camIn"); i.value=""; i.click(); }
+function onPicked(){
   var f=this.files&&this.files[0], lid=snapFor; if(!f||!lid) return;
   shrinkImage(f, function(data){
     var p={id:uid(), data:data, at:Date.now(), by:(SY.user&&(SY.user.displayName||"").split(" ")[0])||S.name||"", up:false};
@@ -2073,7 +2077,9 @@ $("#camIn").addEventListener("change", function(){
     PHOTOS[lid]=list; savePhotosLocal(); upPhoto(lid,p);
     delete mem.ai[lid]; buzz(); chime(true); render();
   });
-});
+}
+$("#camIn").addEventListener("change", onPicked);
+$("#galIn").addEventListener("change", onPicked);
 function delPhoto(lid, pid){
   PHOTOS[lid]=photosOf(lid).filter(function(p){ return p.id!==pid; });
   if(PSY.ref) PSY.ref.child(lid+"/"+pid).remove().catch(function(){});
@@ -2133,9 +2139,11 @@ function fridgeCard(L){
   if(ai && ai.sig!==ph.map(function(p){ return p.id; }).join(",")) ai=null;
   if(!ph.length){
     return '<section class="card fridge empty2"><div class="fe">🧊</div><div class="ft"><b>'+t("fridgeTitle")+'</b>'+
-      '<span>'+t("fridgeHelp")+'</span></div><button class="btn primary" data-act="snap">📷</button></section>';
+      '<span>'+t("fridgeHelp")+'</span><button class="linkbtn gal" data-act="gallery">🖼 '+t("fromGallery")+'</button></div>'+
+      '<button class="btn primary" data-act="snap" aria-label="'+t("photoNew")+'">📷</button></section>';
   }
-  var h='<section class="card fridge"><div class="fh"><b>🧊 '+t("fridgeTitle")+'</b><span>'+ago(ph[0].at)+'</span></div>'+
+  var h='<section class="card fridge"><div class="fh"><b>🧊 '+t("fridgeTitle")+'</b><span>'+ago(ph[0].at)+'</span>'+
+    (ph.length<3?'<button class="linkbtn gal" data-act="gallery" aria-label="'+t("fromGallery")+'">🖼</button>':'')+'</div>'+
     '<div class="thumbs">'+ph.map(function(p){
       return '<button class="thumb" data-photo="'+p.id+'" style="background-image:url('+p.data+')" aria-label="'+t("photoOpen")+'"></button>'; }).join("")+
     (ph.length<3?'<button class="thumb add" data-act="snap" aria-label="'+t("photoNew")+'">＋<small>'+t("photoMore")+'</small></button>':'')+'</div>';
