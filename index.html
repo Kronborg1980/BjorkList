@@ -2017,7 +2017,7 @@ function googleIn(fail){
    branch households/<code>/photos, plus a copy on the device for offline use.
    The suggestions come from a tiny Cloudflare Worker (folder worker/) that asks
    a vision model what it sees; this page then compares that with the basics. */
-var AI_URL_DEFAULT="https://bjorkliste-ai.muhre93.workers.dev";
+var AI_URL_DEFAULT="https://bjorkliste-ai.kronborgnielsen.workers.dev";
 var PHOTOS={}, PSY={ref:null,cb:null,warned:false};
 try{ PHOTOS=JSON.parse(localStorage.getItem("bjorkliste.photos")||"{}")||{}; }catch(e){ PHOTOS={}; }
 mem.ai={};
