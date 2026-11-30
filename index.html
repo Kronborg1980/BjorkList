@@ -2130,9 +2130,10 @@ function askAI(L){
   mem.ai[L.id]={sig:sig, busy:true}; render();
   fetch(S.aiUrl||AI_URL_DEFAULT, {method:"POST", headers:{"Content-Type":"application/json"},
       body:JSON.stringify({images:ph.map(function(p){ return p.data; }), lang:S.lang})})
-    .then(function(r){ if(!r.ok) throw new Error("HTTP "+r.status); return r.json(); })
+    .then(function(r){ return r.text().then(function(tx){ var j={}; try{ j=JSON.parse(tx); }catch(e){}
+      if(!r.ok) throw new Error("HTTP "+r.status+(j.error?" · "+j.error:"")+(j.detail?" · "+j.detail:"")); return j; }); })
     .then(function(j){ mem.ai[L.id]={sig:sig, seen:j.seen||[], missing:missingFrom(j.seen||[], L)}; buzz(); render(); })
-    .catch(function(){ mem.ai[L.id]={sig:sig, err:true}; render(); });
+    .catch(function(e){ mem.ai[L.id]={sig:sig, err:true, why:String(e&&e.message||e)}; render(); });
 }
 function fridgeCard(L){
   var ph=photosOf(L.id), ai=mem.ai[L.id];
@@ -2149,7 +2150,7 @@ function fridgeCard(L){
     (ph.length<3?'<button class="thumb add" data-act="snap" aria-label="'+t("photoNew")+'">＋<small>'+t("photoMore")+'</small></button>':'')+'</div>';
   if(!ai) h+='<button class="btn primary aibtn" data-act="ai">✨ '+t("aiAsk")+'</button>';
   else if(ai.busy) h+='<p class="aibusy"><span class="spin"></span> '+t("aiBusy")+'</p>';
-  else if(ai.err) h+='<p class="note" style="margin:12px 0 0">'+t("aiErr")+'</p><button class="btn aibtn" data-act="ai">↻ '+t("aiAgain")+'</button>';
+  else if(ai.err) h+='<p class="note" style="margin:12px 0 0">'+t("aiErr")+'</p>'+(ai.why?'<p class="seen" style="word-break:break-word">⚙️ '+esc(ai.why)+'</p>':'')+'<button class="btn aibtn" data-act="ai">↻ '+t("aiAgain")+'</button>';
   else {
     if(ai.missing.length){
       h+='<div class="sugs"><span class="lbl">✨ '+t("aiMissing")+'</span>'+ai.missing.map(function(m){

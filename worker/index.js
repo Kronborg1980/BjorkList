@@ -1,7 +1,12 @@
 /* Bjørkliste AI — looks at fridge photos and says which foods it can see.
    The app compares that with the usual basics and suggests what is missing.
    Runs on Workers AI (binding "AI"); no keys or secrets are needed. */
-const MODEL = "@cf/meta/llama-3.2-11b-vision-instruct";
+/* tried in order: the first that answers wins */
+const MODELS = [
+  { id: "@cf/meta/llama-4-scout-17b-16e-instruct", style: "parts" },
+  { id: "@cf/google/gemma-3-12b-it", style: "parts" },
+  { id: "@cf/meta/llama-3.2-11b-vision-instruct", style: "image" }
+];
 const ALLOWED = /^https:\/\/(kronborg1980|kronborgnielsen|muhre93)\.github\.io$|^http:\/\/localhost(:\d+)?$/i;
 
 const PROMPT = {
@@ -35,26 +40,42 @@ export default {
     if (!images.length) return json({ error: "no image" }, 400, cors);
     const prompt = body.lang === "en" ? PROMPT.en : PROMPT.da;
 
-    const seen = new Set();
-    try {
-      for (const image of images) {
-        const out = await run(env, { messages: [{ role: "user", content: prompt }], image, max_tokens: 400, temperature: 0.1 });
-        for (const name of parseList(out && out.response)) seen.add(name);
+    const seen = new Set(), errors = [];
+    let used = "";
+    for (const image of images) {
+      let done = false;
+      for (const m of MODELS) {
+        try {
+          const out = await ask(env, m, prompt, image);
+          const list = parseList(out);
+          list.forEach((n) => seen.add(n));
+          used = m.id; done = true; break;
+        } catch (e) { errors.push(m.id.split("/").pop() + ": " + String(e && e.message || e).slice(0, 160)); }
       }
-    } catch (e) {
-      return json({ error: "ai", detail: String(e && e.message || e).slice(0, 200) }, 502, cors);
+      if (!done) return json({ error: "ai", detail: errors.join(" | ").slice(0, 600) }, 502, cors);
     }
-    return json({ seen: [...seen].slice(0, 60) }, 200, cors);
+    return json({ seen: [...seen].slice(0, 60), model: used }, 200, cors);
   }
 };
 
+async function ask(env, m, prompt, image) {
+  const args = m.style === "parts"
+    ? { messages: [{ role: "user", content: [{ type: "text", text: prompt }, { type: "image_url", image_url: { url: image } }] }], max_tokens: 400, temperature: 0.1 }
+    : { messages: [{ role: "user", content: prompt }], image, max_tokens: 400, temperature: 0.1 };
+  const out = await run(env, m.id, args);
+  const text = typeof out === "string" ? out : (out && (out.response ?? out.result?.response ??
+    (out.choices && out.choices[0] && out.choices[0].message && out.choices[0].message.content)));
+  if (typeof text !== "string" || !text.trim()) throw new Error("empty answer");
+  return text;
+}
+
 /* the first call on a new account has to accept Meta's licence once */
-async function run(env, args) {
-  try { return await env.AI.run(MODEL, args); }
+async function run(env, model, args) {
+  try { return await env.AI.run(model, args); }
   catch (e) {
     if (/agree|licen[sc]e/i.test(String(e && e.message))) {
-      await env.AI.run(MODEL, { prompt: "agree" });
-      return await env.AI.run(MODEL, args);
+      await env.AI.run(model, { prompt: "agree" });
+      return await env.AI.run(model, args);
     }
     throw e;
   }
