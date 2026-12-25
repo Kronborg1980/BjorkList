@@ -460,6 +460,13 @@ header.top .iconbtn{flex:none}
 @media (max-width:420px){ header.top{gap:8px} .iconbtn{width:42px; height:42px} }
 
 /* scan af en papirseddel */
+.scanwhy{margin-top:12px}
+.scanwhy summary{cursor:pointer; font-weight:700; font-size:13.5px; color:var(--bark-soft);
+  text-decoration:underline; text-underline-offset:3px; list-style:none}
+.scanwhy summary::-webkit-details-marker{display:none}
+.scanwhy pre{margin:10px 0 0; padding:11px; border-radius:11px; background:var(--paper);
+  border:1px solid var(--line); font-size:11.5px; line-height:1.5; white-space:pre-wrap;
+  word-break:break-word; max-height:260px; overflow:auto; color:var(--bark-soft)}
 .scanhead{display:flex; align-items:center; gap:8px; margin:16px 2px 8px; font-weight:800;
   font-size:13px; color:var(--bark-soft); text-transform:uppercase; letter-spacing:.04em}
 .scanhead:first-of-type{margin-top:10px}
@@ -621,6 +628,7 @@ var T = {
     scanAdd:"Tilføj {n} punkter", scanAddHere:"Alle i denne liste", scanSplit:"Én liste pr. overskrift",
     scanAgain:"Nyt billede", scanOff:"Ingen valgt", scanErr:"Kunne ikke læse billedet",
     scanEmpty:"Har I en seddel på papir? Tag et billede af den.",
+    scanWhy:"Vis hvad den så", scanModel:"Læst af",
     search:"Søg", searchPh:"Søg i alle lister …", noHits:"Ingen fund",
     addTo:"Nye punkter havner på", listType:"Slags liste", typeTodo:"Huskeliste", typeShop:"Indkøbsliste",
     shopNote:"På en indkøbsliste ryger afkrydsede varer ned i bunden, og du kan hurtigt købe dem igen.",
@@ -700,6 +708,7 @@ var T = {
     scanAdd:"Add {n} items", scanAddHere:"All into this list", scanSplit:"One list per heading",
     scanAgain:"New photo", scanOff:"None selected", scanErr:"Couldn't read the photo",
     scanEmpty:"Got a list on paper? Take a photo of it.",
+    scanWhy:"Show what it saw", scanModel:"Read by",
     search:"Search", searchPh:"Search all lists …", noHits:"Nothing found",
     addTo:"New items go to", listType:"Kind of list", typeTodo:"To-do list", typeShop:"Shopping list",
     shopNote:"On a shopping list ticked items drop to the bottom and you can quickly buy them again.",
@@ -2186,7 +2195,7 @@ function onScanPicked(f){
         body:JSON.stringify({mode:"scan", images:[data], lang:S.lang})})
       .then(function(r){ return r.text().then(function(tx){ var j={}; try{ j=JSON.parse(tx); }catch(e){}
         if(!r.ok) throw new Error("HTTP "+r.status+(j.error?" · "+j.error:"")); return j; }); })
-      .then(function(j){ sheetScan(j.groups||[]); })
+      .then(function(j){ sheetScan(j.groups||[], null, j); })
       .catch(function(e){ sheetScan([], String(e&&e.message||e)); });
   }, 1600, 0.85);
 }
@@ -2194,14 +2203,22 @@ function scanFoot(extra){
   return (extra||"")+'<div class="sheetfoot"><button class="btn" data-sagain>📷 '+t("scanAgain")+'</button>'+
     '<button class="btn" data-close>'+t("cancel")+'</button></div>';
 }
-function sheetScan(groups, err){
+function sheetScan(groups, err, info){
   if(err || !groups.length){
+    var why="";
+    if(info && info.tries && info.tries.length){
+      why='<details class="scanwhy"><summary>'+t("scanWhy")+'</summary><pre>'+
+        esc(info.tries.map(function(x){
+          return "• "+x.m+" ("+x.pass+")\n  "+(x.err?("FEJL: "+x.err):(x.saw||"(tomt svar)"));
+        }).join("\n\n")).slice(0,2000)+'</pre></details>';
+    }
     openSheet("📷 "+t("scan"),
       '<p class="'+(err?"err":"note")+'">'+(err?t("scanErr"):t("scanNone"))+'</p>'+
-      (err?'<p class="note">'+esc(err)+'</p>':'')+scanFoot());
+      (err?'<p class="note">'+esc(err)+'</p>':'')+why+scanFoot());
     bindScan(groups||[]); return;
   }
-  var n=0, h='<p class="note">'+t("scanHelp")+'</p>';
+  var n=0, h='<p class="note">'+t("scanHelp")+
+    (info&&info.model?' <span style="opacity:.7">· '+t("scanModel")+" "+esc(String(info.model).split("/").pop())+'</span>':'')+'</p>';
   groups.forEach(function(g,gi){
     h+='<div class="scanhead"><b>'+esc(g.title)+'</b><i></i></div>';
     g.items.forEach(function(txt){

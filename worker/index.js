@@ -35,6 +35,18 @@ const SCAN = {
       "If unsure of a word, write your best guess. No list at all: {\"groups\":[]}"
 };
 
+/* anden runde: nogle modeller kan ikke finde ud af JSON, men kan godt læse linjer */
+const SIMPLE = {
+  da: "Skriv hver linje tekst du kan læse på sedlen, én linje ad gangen. Intet andet, ingen forklaring.",
+  en: "Write out every line of text you can read on the note, one per line. Nothing else, no explanation."
+};
+/* stærkeste læser først; en ukendt id fejler bare og vi går videre */
+const SCAN_MODELS = [
+  { id: "@cf/mistralai/mistral-small-3.1-24b-instruct", style: "parts" },
+  { id: "@cf/meta/llama-4-scout-17b-16e-instruct", style: "parts" },
+  { id: "@cf/meta/llama-3.2-11b-vision-instruct", style: "prompt" }
+];
+
 export default {
   async fetch(req, env) {
     const origin = req.headers.get("Origin") || "";
@@ -57,20 +69,26 @@ export default {
       .slice(0, 3);
     if (!images.length) return json({ error: "no image" }, 400, cors);
 
-    /* scan af en seddel: svar er grupper med punkter, ikke en flad liste */
+    /* scan af en seddel: svar er grupper med punkter, ikke en flad liste.
+       Går det galt, sender vi med hvad modellerne faktisk svarede — ellers
+       er der ingen måde at se hvorfor det ikke virkede. */
     if (body.mode === "scan") {
-      const sp = body.lang === "en" ? SCAN.en : SCAN.da;
-      const errs = [];
-      for (const m of MODELS) {
-        if (m.style === "bytes") continue;          /* llava kan ikke svare struktureret */
-        try {
-          const raw = await ask(env, m, sp, images[0], 1500);
-          const groups = parseGroups(raw);
-          if (groups.length) return json({ groups, model: m.id }, 200, cors);
-          errs.push(m.id.split("/").pop() + ": ingen punkter");
-        } catch (e) { errs.push(m.id.split("/").pop() + ": " + String(e && e.message || e).slice(0, 160)); }
+      const prompts = [["json", body.lang === "en" ? SCAN.en : SCAN.da],
+                       ["linjer", body.lang === "en" ? SIMPLE.en : SIMPLE.da]];
+      const tries = [];
+      for (const m of SCAN_MODELS) {
+        for (const [pass, p] of prompts) {
+          try {
+            const raw = await ask(env, m, p, images[0], 800);
+            const groups = parseGroups(raw);
+            if (groups.length) return json({ groups, model: m.id, pass }, 200, cors);
+            tries.push({ m: m.id.split("/").pop(), pass, saw: String(raw).slice(0, 200) });
+          } catch (e) {
+            tries.push({ m: m.id.split("/").pop(), pass, err: String(e && e.message || e).slice(0, 200) });
+          }
+        }
       }
-      return json({ groups: [], detail: errs.join(" | ").slice(0, 600) }, 200, cors);
+      return json({ groups: [], tries }, 200, cors);
     }
 
     const prompt = body.lang === "en" ? PROMPT.en : PROMPT.da;
