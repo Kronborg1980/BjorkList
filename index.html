@@ -459,6 +459,23 @@ body.big .emoji{width:44px; font-size:32px}
 header.top .iconbtn{flex:none}
 @media (max-width:420px){ header.top{gap:8px} .iconbtn{width:42px; height:42px} }
 
+/* scan af en papirseddel */
+.scanhead{display:flex; align-items:center; gap:8px; margin:16px 2px 8px; font-weight:800;
+  font-size:13px; color:var(--bark-soft); text-transform:uppercase; letter-spacing:.04em}
+.scanhead:first-of-type{margin-top:10px}
+.scanhead i{flex:1; height:1px; background:var(--line); font-style:normal}
+.scanrow{display:flex; align-items:center; gap:10px; margin-bottom:7px}
+.scanrow .tick{flex:none; width:38px; height:38px; border-radius:11px; border:2.5px solid var(--line);
+  background:var(--paper); display:grid; place-items:center}
+.scanrow .tick svg{width:21px; height:21px; stroke:#fff; stroke-width:4; fill:none;
+  stroke-linecap:round; stroke-linejoin:round; visibility:hidden}
+.scanrow[data-on="1"] .tick{background:var(--leaf); border-color:var(--leaf)}
+.scanrow[data-on="1"] .tick svg{visibility:visible}
+.scanrow input{flex:1; min-width:0; padding:10px 12px; border-radius:11px; border:2px solid var(--line);
+  background:var(--paper); outline:none; font-weight:700; font-size:15.5px}
+.scanrow input:focus{border-color:var(--leaf)}
+.scanrow[data-on="0"] input{opacity:.45; text-decoration:line-through}
+
 /* fridge card */
 .fridge .fh{display:flex; align-items:baseline; gap:10px; margin-bottom:12px}
 .fridge .fh b{font-size:16.5px}
@@ -598,6 +615,12 @@ var T = {
     starsTxt:"{a} af {b} flueben denne uge", streak:"{n} dage i træk",
     clearDone:"Ryd", clearedN:"{n} punkter ryddet", buyAgain:"Køb igen",
     share:"Del", pdfShort:"PDF", editList:"Rediger", shared:"Kopieret — klar til at sætte ind",
+    scan:"Scan seddel", scanBusy:"Læser sedlen …", scanTitle:"Fundet på sedlen",
+    scanNone:"Fandt ingen liste på billedet. Prøv igen med mere lys, og hold kameraet lige over sedlen.",
+    scanHelp:"Tjek ordene før du tilføjer — håndskrift bliver ikke altid læst rigtigt. Tryk på et ord for at rette det.",
+    scanAdd:"Tilføj {n} punkter", scanAddHere:"Alle i denne liste", scanSplit:"Én liste pr. overskrift",
+    scanAgain:"Nyt billede", scanOff:"Ingen valgt", scanErr:"Kunne ikke læse billedet",
+    scanEmpty:"Har I en seddel på papir? Tag et billede af den.",
     search:"Søg", searchPh:"Søg i alle lister …", noHits:"Ingen fund",
     addTo:"Nye punkter havner på", listType:"Slags liste", typeTodo:"Huskeliste", typeShop:"Indkøbsliste",
     shopNote:"På en indkøbsliste ryger afkrydsede varer ned i bunden, og du kan hurtigt købe dem igen.",
@@ -671,6 +694,12 @@ var T = {
     starsTxt:"{a} of {b} ticks this week", streak:"{n} days in a row",
     clearDone:"Clear", clearedN:"{n} items cleared", buyAgain:"Buy again",
     share:"Share", pdfShort:"PDF", editList:"Edit", shared:"Copied — ready to paste",
+    scan:"Scan note", scanBusy:"Reading the note …", scanTitle:"Found on the note",
+    scanNone:"No list found in the photo. Try again with more light, holding the camera straight above the note.",
+    scanHelp:"Check the words before adding — handwriting isn't always read correctly. Tap a word to fix it.",
+    scanAdd:"Add {n} items", scanAddHere:"All into this list", scanSplit:"One list per heading",
+    scanAgain:"New photo", scanOff:"None selected", scanErr:"Couldn't read the photo",
+    scanEmpty:"Got a list on paper? Take a photo of it.",
     search:"Search", searchPh:"Search all lists …", noHits:"Nothing found",
     addTo:"New items go to", listType:"Kind of list", typeTodo:"To-do list", typeShop:"Shopping list",
     shopNote:"On a shopping list ticked items drop to the bottom and you can quickly buy them again.",
@@ -1001,6 +1030,7 @@ function renderList(){
     '<div class="bar"><i style="width:'+(rel?Math.round(a/rel*100):0)+'%"></i></div>'+
     '<div class="actions"><button class="btn" data-act="editlist">✏️ '+t("editList")+'</button>'+
     '<button class="btn" data-act="share">📤 '+t("share")+'</button>'+
+    '<button class="btn" data-act="scan">📷 '+t("scan")+'</button>'+
     '<button class="btn" data-act="pdf">📄 '+t("pdfShort")+'</button></div></section>';
   if(!L.items.length){
     h+='<div class="card empty"><h3>'+t("emptyTitle")+'</h3><p>'+t("emptyText")+'</p>'+
@@ -1008,7 +1038,9 @@ function renderList(){
       '<button data-tpl="morning">🌅 '+t("tplMorning")+'</button>'+
       '<button data-tpl="clean">🧹 '+t("tplClean")+'</button>'+
       '<button data-tpl="shop">🛒 '+t("tplShop")+'</button>'+
-      '<button data-tpl="work">💼 '+t("tplWork")+'</button></div></div>';
+      '<button data-tpl="work">💼 '+t("tplWork")+'</button></div>'+
+      '<p class="sub" style="margin:16px 0 10px">'+t("scanEmpty")+'</p>'+
+      '<div class="tpl"><button data-act="scan">📷 '+t("scan")+'</button></div></div>';
   }
   if(shop) h+=fridgeCard(L);
   if(openI.length){
@@ -1624,6 +1656,7 @@ main.addEventListener("click", function(e){
   if(e.target.closest("[data-act='editlist']")){ sheetList(activeList()); return; }
   if(e.target.closest("[data-act='share']")){ shareList(); return; }
   if(e.target.closest("[data-act='pdf']")){ sheetPdf(); return; }
+  if(e.target.closest("[data-act='scan']")){ startScan(); return; }
   if(e.target.closest("[data-act='cleardone']")){ clearDone(); return; }
   if(e.target.closest("[data-act='target']")){ sheetTarget(); return; }
   if(e.target.closest("[data-act='snap']")){ takePhoto(activeList().id); return; }
@@ -2055,21 +2088,23 @@ function upPhoto(lid,p){
   PSY.ref.child(lid+"/"+p.id).set({data:p.data, at:p.at, by:p.by||""})
     .then(function(){ p.up=true; savePhotosLocal(); }).catch(photoWarn);
 }
-function shrinkImage(file, cb){
+function shrinkImage(file, cb, max, qual){
   var url=URL.createObjectURL(file), img=new Image();
   img.onload=function(){
-    var M=1100, w=img.naturalWidth, h=img.naturalHeight, k=Math.min(1, M/Math.max(w,h));
+    var M=max||1100, w=img.naturalWidth, h=img.naturalHeight, k=Math.min(1, M/Math.max(w,h));
     var c=document.createElement("canvas"); c.width=Math.round(w*k); c.height=Math.round(h*k);
     c.getContext("2d").drawImage(img,0,0,c.width,c.height);
-    URL.revokeObjectURL(url); cb(c.toDataURL("image/jpeg",0.72));
+    URL.revokeObjectURL(url); cb(c.toDataURL("image/jpeg", qual||0.72));
   };
   img.onerror=function(){ URL.revokeObjectURL(url); toast(t("photoBad")); };
   img.src=url;
 }
-var snapFor=null;
-function takePhoto(lid, gallery){ snapFor=lid; var i=$(gallery?"#galIn":"#camIn"); i.value=""; i.click(); }
+var snapFor=null, snapMode="fridge";
+function takePhoto(lid, gallery){ snapFor=lid; snapMode="fridge"; var i=$(gallery?"#galIn":"#camIn"); i.value=""; i.click(); }
 function onPicked(){
-  var f=this.files&&this.files[0], lid=snapFor; if(!f||!lid) return;
+  var f=this.files&&this.files[0], lid=snapFor; if(!f) return;
+  if(snapMode==="scan"){ onScanPicked(f); return; }
+  if(!lid) return;
   shrinkImage(f, function(data){
     var p={id:uid(), data:data, at:Date.now(), by:(SY.user&&(SY.user.displayName||"").split(" ")[0])||S.name||"", up:false};
     var list=photosOf(lid); list.unshift(p);
@@ -2135,6 +2170,99 @@ function askAI(L){
     .then(function(j){ mem.ai[L.id]={sig:sig, seen:j.seen||[], missing:missingFrom(j.seen||[], L)}; buzz(); render(); })
     .catch(function(e){ mem.ai[L.id]={sig:sig, err:true, why:String(e&&e.message||e)}; render(); });
 }
+/* ================= scan en papirseddel til en liste =================
+   Samme worker som køleskabet, men mode:"scan" — den svarer med grupper af
+   punkter. Håndskrift bliver ikke altid læst rigtigt, så intet lander i en
+   liste før man har set ordene igennem. */
+function startScan(gallery){
+  snapFor=activeList().id; snapMode="scan";
+  var i=$(gallery?"#galIn":"#camIn"); i.value=""; i.click();
+}
+function onScanPicked(f){
+  openSheet("📷 "+t("scan"), '<p class="note">⏳ '+t("scanBusy")+'</p>');
+  /* skarpere end køleskabsbilledet: her skal der læses tekst */
+  shrinkImage(f, function(data){
+    fetch(S.aiUrl||AI_URL_DEFAULT, {method:"POST", headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({mode:"scan", images:[data], lang:S.lang})})
+      .then(function(r){ return r.text().then(function(tx){ var j={}; try{ j=JSON.parse(tx); }catch(e){}
+        if(!r.ok) throw new Error("HTTP "+r.status+(j.error?" · "+j.error:"")); return j; }); })
+      .then(function(j){ sheetScan(j.groups||[]); })
+      .catch(function(e){ sheetScan([], String(e&&e.message||e)); });
+  }, 1600, 0.85);
+}
+function scanFoot(extra){
+  return (extra||"")+'<div class="sheetfoot"><button class="btn" data-sagain>📷 '+t("scanAgain")+'</button>'+
+    '<button class="btn" data-close>'+t("cancel")+'</button></div>';
+}
+function sheetScan(groups, err){
+  if(err || !groups.length){
+    openSheet("📷 "+t("scan"),
+      '<p class="'+(err?"err":"note")+'">'+(err?t("scanErr"):t("scanNone"))+'</p>'+
+      (err?'<p class="note">'+esc(err)+'</p>':'')+scanFoot());
+    bindScan(groups||[]); return;
+  }
+  var n=0, h='<p class="note">'+t("scanHelp")+'</p>';
+  groups.forEach(function(g,gi){
+    h+='<div class="scanhead"><b>'+esc(g.title)+'</b><i></i></div>';
+    g.items.forEach(function(txt){
+      n++;
+      h+='<div class="scanrow" data-on="1" data-g="'+gi+'">'+
+        '<button class="tick" data-stog aria-label="'+esc(txt)+'">'+TICK+'</button>'+
+        '<input type="text" value="'+esc(txt)+'" aria-label="'+esc(txt)+'"></div>';
+    });
+  });
+  h+='<div class="sheetfoot" style="margin-top:16px"><button class="btn primary" data-sadd>'+
+       '➕ <span id="scanN">'+t("scanAdd").replace("{n}",n)+'</span></button></div>';
+  if(groups.length>1)
+    h+='<div class="sheetfoot"><button class="btn" data-ssplit>🗂 '+t("scanSplit")+'</button></div>';
+  openSheet("📷 "+t("scanTitle"), h+scanFoot());
+  bindScan(groups);
+}
+function scanPicked(){
+  var out=[];
+  Array.prototype.forEach.call($("#sheetBody").querySelectorAll(".scanrow"), function(r){
+    if(r.getAttribute("data-on")!=="1") return;
+    var v=(r.querySelector("input").value||"").replace(/\s+/g," ").trim();
+    if(v) out.push({g:+r.getAttribute("data-g"), text:v});
+  });
+  return out;
+}
+function scanCount(){
+  var lbl=$("#scanN"); if(!lbl) return;
+  var n=scanPicked().length;
+  lbl.textContent = n ? t("scanAdd").replace("{n}",n) : t("scanOff");
+}
+function bindScan(groups){
+  var b=$("#sheetBody");
+  b.addEventListener("click", function(e){
+    if(e.target.closest("[data-sagain]")){ closeSheet(); startScan(); return; }
+    var tg=e.target.closest("[data-stog]");
+    if(tg){ var r=tg.closest(".scanrow");
+      r.setAttribute("data-on", r.getAttribute("data-on")==="1"?"0":"1"); scanCount(); return; }
+    if(e.target.closest("[data-sadd]")){
+      var picks=scanPicked(); if(!picks.length){ toast(t("scanOff")); return; }
+      var L=activeList();
+      picks.forEach(function(p){ L.items.push(mkItem(p.text, guessEmoji(p.text), "none")); });
+      stamp(L); closeSheet(); buzz(); chime(true); render(); return;
+    }
+    if(e.target.closest("[data-ssplit]")){
+      var ps=scanPicked(); if(!ps.length){ toast(t("scanOff")); return; }
+      var last=null;
+      groups.forEach(function(g,gi){
+        var mine=ps.filter(function(p){ return p.g===gi; });
+        if(!mine.length) return;
+        var nl={id:uid(), name:g.title, emoji:guessEmoji(g.title),
+                color:S.lists.length%COLORS.length, type:"todo", recent:[], items:[]};
+        mine.forEach(function(p){ nl.items.push(mkItem(p.text, guessEmoji(p.text), "none")); });
+        stamp(nl); S.lists.push(nl); last=nl.id;
+      });
+      if(last) S.active=last;
+      closeSheet(); buzz(); chime(true); render(); return;
+    }
+  });
+  b.addEventListener("input", function(e){ if(e.target.tagName==="INPUT") scanCount(); });
+}
+
 function fridgeCard(L){
   var ph=photosOf(L.id), ai=mem.ai[L.id];
   if(ai && ai.sig!==ph.map(function(p){ return p.id; }).join(",")) ai=null;

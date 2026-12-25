@@ -7,7 +7,7 @@ const MODELS = [
   { id: "@cf/meta/llama-3.2-11b-vision-instruct", style: "prompt" },
   { id: "@cf/llava-hf/llava-1.5-7b-hf", style: "bytes" }
 ];
-const ALLOWED = /^https:\/\/(kronborg1980|kronborgnielsen|muhre93)\.github\.io$|^http:\/\/localhost(:\d+)?$/i;
+const ALLOWED = /^https:\/\/(kronborg1980|kronborgnielsen)\.github\.io$|^http:\/\/localhost(:\d+)?$/i;
 
 const PROMPT = {
   da: "Billedet viser et køleskab, en fryser eller et køkkenskab. List alle madvarer og drikkevarer du tydeligt kan se. " +
@@ -15,6 +15,24 @@ const PROMPT = {
       "Gæt ikke — udelad det du er i tvivl om.",
   en: "The photo shows a fridge, freezer or kitchen cupboard. List every food and drink you can clearly see. " +
       "Reply ONLY with a JSON array of short generic names, e.g. [\"milk\",\"butter\",\"eggs\"]. Leave out anything you are unsure of."
+};
+
+const SCAN = {
+  da: "Billedet viser en seddel med en eller flere lister — håndskrevet eller printet. Læs den.\n" +
+      "Svar KUN med JSON, intet andet, i præcis dette format:\n" +
+      '{\"groups\":[{\"title\":\"overskrift\",\"items\":[\"punkt\",\"punkt\"]}]}\n' +
+      "Regler: hver overskrift på sedlen bliver en gruppe; er der ingen overskrift, brug \"Liste\". " +
+      "Hver streg, prik eller afkrydsningsfelt er ét punkt. Behold sproget præcis som det står " +
+      "(færøsk, dansk, engelsk) og ret ikke stavningen. Behold mængder og parenteser, fx " +
+      "\"2/3 litrar kakao\" og \"Gelé (Bjørk)\". Udelad overstregede linjer. Er du i tvivl om et ord, " +
+      "så skriv dit bedste bud. Er der ingen liste: {\"groups\":[]}",
+  en: "The image shows a note with one or more lists — handwritten or printed. Read it.\n" +
+      "Reply ONLY with JSON, nothing else, in exactly this format:\n" +
+      '{\"groups\":[{\"title\":\"heading\",\"items\":[\"item\",\"item\"]}]}\n' +
+      "Rules: each heading on the note becomes a group; with no heading use \"List\". " +
+      "Every dash, bullet or checkbox is one item. Keep the language exactly as written and do not " +
+      "correct spelling. Keep quantities and brackets. Leave out crossed-out lines. " +
+      "If unsure of a word, write your best guess. No list at all: {\"groups\":[]}"
 };
 
 export default {
@@ -38,6 +56,23 @@ export default {
       .filter((s) => typeof s === "string" && /^data:image\/(jpeg|png|webp);base64,/.test(s) && s.length < 2_500_000)
       .slice(0, 3);
     if (!images.length) return json({ error: "no image" }, 400, cors);
+
+    /* scan af en seddel: svar er grupper med punkter, ikke en flad liste */
+    if (body.mode === "scan") {
+      const sp = body.lang === "en" ? SCAN.en : SCAN.da;
+      const errs = [];
+      for (const m of MODELS) {
+        if (m.style === "bytes") continue;          /* llava kan ikke svare struktureret */
+        try {
+          const raw = await ask(env, m, sp, images[0], 1500);
+          const groups = parseGroups(raw);
+          if (groups.length) return json({ groups, model: m.id }, 200, cors);
+          errs.push(m.id.split("/").pop() + ": ingen punkter");
+        } catch (e) { errs.push(m.id.split("/").pop() + ": " + String(e && e.message || e).slice(0, 160)); }
+      }
+      return json({ groups: [], detail: errs.join(" | ").slice(0, 600) }, 200, cors);
+    }
+
     const prompt = body.lang === "en" ? PROMPT.en : PROMPT.da;
 
     const seen = new Set(), errors = [];
@@ -58,10 +93,10 @@ export default {
   }
 };
 
-async function ask(env, m, prompt, image) {
+async function ask(env, m, prompt, image, maxTok) {
   let args;
-  if (m.style === "parts") args = { messages: [{ role: "user", content: [{ type: "text", text: prompt }, { type: "image_url", image_url: { url: image } }] }], max_tokens: 400, temperature: 0.1 };
-  else if (m.style === "prompt") args = { prompt, image, max_tokens: 400, temperature: 0.1 };
+  if (m.style === "parts") args = { messages: [{ role: "user", content: [{ type: "text", text: prompt }, { type: "image_url", image_url: { url: image } }] }], max_tokens: maxTok || 400, temperature: 0.1 };
+  else if (m.style === "prompt") args = { prompt, image, max_tokens: maxTok || 400, temperature: 0.1 };
   else args = { prompt, image: [...b64bytes(image)], max_tokens: 400 };
   const out = await run(env, m.id, args);
   let r = out && typeof out === "object" && "response" in out ? out.response
@@ -91,6 +126,31 @@ async function run(env, model, args) {
     }
     throw e;
   }
+}
+
+function parseGroups(text) {
+  if (typeof text !== "string") return [];
+  let o = null;
+  const m = text.match(/\{[\s\S]*\}/);
+  if (m) { try { o = JSON.parse(m[0]); } catch {} }
+  const clean = (x) => String(x).replace(/^[\s\-*\u2022\u25A1\u2610]+/, "").replace(/["\[\]]/g, "").trim();
+
+  if (o && Array.isArray(o.groups)) {
+    return o.groups.map((g) => ({
+      title: clean(g && g.title || "").slice(0, 60) || "Liste",
+      items: (Array.isArray(g && g.items) ? g.items : [])
+        .map(clean).filter((x) => x.length > 1 && x.length < 120).slice(0, 60)
+    })).filter((g) => g.items.length).slice(0, 8);
+  }
+
+  /* modellen svarede i prosa: tag linjerne som ét hold.
+     En enkelt lang sætning er en undskyldning, ikke en liste — den skal ikke med. */
+  const items = text.split(/\r?\n/).map(clean)
+    .filter((x) => x.length > 1 && x.length < 120
+      && !/^[{}]|^json$/i.test(x)
+      && x.split(/\s+/).length <= 8)
+    .slice(0, 60);
+  return items.length >= 2 ? [{ title: "Liste", items }] : [];
 }
 
 function parseList(text) {
